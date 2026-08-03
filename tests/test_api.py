@@ -23,7 +23,7 @@ os.environ.setdefault("API_SECRET_KEY", "test-integration-key-minimum-32chars!")
 os.environ.setdefault("BASELINE_EXPORT_PATH", "/tmp/cbe_integration_test_baseline.json")
 
 import pytest
-from starlette.testclient import TestClient
+from fastapi.testclient import TestClient
 
 import api.endpoints as _ep
 from api.endpoints import (
