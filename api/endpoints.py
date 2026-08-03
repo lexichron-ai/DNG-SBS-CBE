@@ -9,6 +9,7 @@ compressed delta envelopes are returned to callers.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 from contextlib import asynccontextmanager
 from typing import Any
@@ -35,9 +36,19 @@ logger = logging.getLogger("cbe.api")
 
 
 def _api_key_identifier(request: Request) -> str:
-    """Return a short hash of the X-API-Key header for per-key rate limiting."""
+    """
+    Return a short keyed-HMAC of the X-API-Key header for per-key rate limiting.
+
+    Uses HMAC-SHA256 keyed on the server's API_SECRET_KEY so that the
+    identifier is non-reversible without the server secret, and to avoid
+    unauthenticated enumeration of key-space.
+    """
     raw = request.headers.get("X-API-Key", "anonymous")
-    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+    return hmac.digest(
+        settings.API_SECRET_KEY.encode(),
+        raw.encode(),
+        hashlib.sha256,
+    ).hex()[:16]
 
 
 limiter = Limiter(key_func=_api_key_identifier)
