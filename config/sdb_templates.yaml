@@ -1,0 +1,79 @@
+# Static Data Baseline (SDB) Templates
+# ======================================
+# These templates define the cryptographic fingerprint categories for
+# common enterprise "noise" patterns that should be suppressed at the
+# gateway before LLM processing.
+
+legal:
+  description: "Legal boilerplate, terms, disclaimers, and standard clauses"
+  patterns:
+    - name: "confidentiality_disclaimer"
+      keywords: ["confidential", "privileged", "attorney-client", "not intended for"]
+      structural_type: "text_block"
+    - name: "copyright_notice"
+      keywords: ["copyright", "all rights reserved", "© "]
+      structural_type: "text_block"
+    - name: "standard_nda_clause"
+      keywords: ["non-disclosure", "proprietary information", "trade secret"]
+      structural_type: "text_block"
+    - name: "liability_waiver"
+      keywords: ["shall not be liable", "limitation of liability", "indemnify"]
+      structural_type: "text_block"
+
+finance:
+  description: "Repetitive financial report headers, footers, and standard disclosures"
+  patterns:
+    - name: "sec_forward_looking"
+      keywords: ["forward-looking statements", "may differ materially", "safe harbor"]
+      structural_type: "text_block"
+    - name: "audit_footer"
+      keywords: ["prepared in accordance with", "GAAP", "IFRS", "material misstatement"]
+      structural_type: "text_block"
+    - name: "standard_transaction_log"
+      structural_type: "dict_schema"
+      schema_keys: ["transaction_id", "timestamp", "amount", "currency", "status"]
+    - name: "account_balance_report"
+      structural_type: "dict_schema"
+      schema_keys: ["account_id", "balance", "currency", "as_of_date"]
+
+sensor_logs:
+  description: "High-frequency, repetitive IoT and infrastructure sensor telemetry"
+  patterns:
+    - name: "heartbeat_ping"
+      structural_type: "dict_schema"
+      schema_keys: ["device_id", "timestamp", "status", "uptime_seconds"]
+      value_ranges:
+        status: ["ok", "healthy", "running"]
+    - name: "cpu_metric"
+      structural_type: "dict_schema"
+      schema_keys: ["host", "timestamp", "metric", "value", "unit"]
+      value_ranges:
+        metric: ["cpu_usage", "cpu_idle", "cpu_wait"]
+    - name: "network_packet_log"
+      structural_type: "dict_schema"
+      schema_keys: ["src_ip", "dst_ip", "port", "protocol", "bytes", "timestamp"]
+
+application_logs:
+  description: "Standard application INFO-level log lines with no anomalous content"
+  patterns:
+    - name: "http_access_log_2xx"
+      structural_type: "dict_schema"
+      schema_keys: ["method", "path", "status_code", "response_time_ms", "timestamp"]
+      value_ranges:
+        status_code: [200, 201, 204]
+    - name: "scheduled_job_completion"
+      keywords: ["job completed", "task finished", "cron completed", "scheduler ran"]
+      structural_type: "text_block"
+    - name: "cache_hit_log"
+      keywords: ["cache hit", "served from cache", "cache_key"]
+      structural_type: "text_block"
+
+email_headers:
+  description: "Standard enterprise email header blocks (repeated routing metadata)"
+  patterns:
+    - name: "smtp_routing_header"
+      structural_type: "dict_schema"
+      schema_keys: ["Received", "From", "To", "Subject", "Date", "Message-ID"]
+    - name: "auto_reply_notice"
+      keywords: ["out of office", "auto-reply", "automatic response", "on vacation"]
+      structural_type: "text_block"
