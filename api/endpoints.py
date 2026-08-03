@@ -8,8 +8,6 @@ compressed delta envelopes are returned to callers.
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import logging
 from contextlib import asynccontextmanager
 from typing import Any
@@ -19,6 +17,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest
 from pydantic import BaseModel, Field
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from api.middleware import ZeroTrustMiddleware, require_api_key
 from config.settings import settings
@@ -31,27 +30,14 @@ from core.templates import seed_from_templates
 logger = logging.getLogger("cbe.api")
 
 # ---------------------------------------------------------------------------
-# Rate limiter — keyed on a hash of X-API-Key to avoid logging raw secrets
+# Rate limiter — keyed on the client IP address (per-host throttling)
+#
+# Using the remote address avoids any need to hash sensitive header values.
+# Authentication is already handled by ZeroTrustMiddleware; this layer
+# prevents sustained volumetric abuse from a single source IP.
 # ---------------------------------------------------------------------------
 
-
-def _api_key_identifier(request: Request) -> str:
-    """
-    Return a short keyed-HMAC of the X-API-Key header for per-key rate limiting.
-
-    Uses HMAC-SHA256 keyed on the server's API_SECRET_KEY so that the
-    identifier is non-reversible without the server secret, and to avoid
-    unauthenticated enumeration of key-space.
-    """
-    raw = request.headers.get("X-API-Key", "anonymous")
-    return hmac.digest(
-        settings.API_SECRET_KEY.encode(),
-        raw.encode(),
-        hashlib.sha256,
-    ).hex()[:16]
-
-
-limiter = Limiter(key_func=_api_key_identifier)
+limiter = Limiter(key_func=get_remote_address)
 
 # ---------------------------------------------------------------------------
 # Prometheus metrics gauges (updated lazily on each /metrics scrape)
