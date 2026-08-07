@@ -7,11 +7,24 @@ external third-party APIs; only cryptographic proofs (hashes) leave this
 boundary.
 
 Zero-Trust guarantees enforced here:
-1.  API-key authentication on every request.
+1.  API-key authentication on every request (HMAC-based constant-time
+    comparison using hmac.compare_digest; suitable for RBAC integration
+    where the X-API-Key maps to an authorised role).
 2.  Request-body size limits to prevent payload-flooding attacks.
-3.  Content is hashed *before* any downstream forwarding; plaintext
-    never leaves the trust boundary.
-4.  Structured audit logging of every inbound packet (hash only).
+3.  Content is hashed (SHA-256) *before* any downstream forwarding;
+    plaintext never leaves the trust boundary.
+4.  Structured audit logging of every inbound packet (hash only, no
+    raw content).
+5.  Transport-layer security: all external traffic must be carried over
+    TLS 1.2 minimum (TLS 1.3 recommended); enforce at the reverse-proxy
+    or load-balancer layer in production.
+
+Encryption at rest:
+    The persisted SDB matrix (data/baseline.json) should be encrypted
+    with AES-256-GCM at the infrastructure level before production
+    deployment.  The application layer does not apply file-level
+    encryption directly; see deployment documentation for recommended
+    storage-encryption tooling.
 """
 
 from __future__ import annotations

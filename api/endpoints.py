@@ -234,7 +234,7 @@ async def ingest_baseline(request: Request, body: IngestRequest) -> IngestRespon
 @limiter.limit("60/minute")
 async def evaluate(request: Request, body: EvaluateRequest) -> EvaluateResponse:
     """
-    Stages 2 & 3: Run the Double-Negative Logic Pass and isolate deltas.
+    Stages 2 & 3: Run the Checksum-and-Structural-Compare Verification Pass and isolate deltas.
 
     Returns classification statistics and the content hashes of DELTA records
     only — no raw semantic content is exposed in the response.  Also returns

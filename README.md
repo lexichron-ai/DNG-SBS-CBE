@@ -16,17 +16,26 @@ The CBE eliminates this inefficiency by applying a **three-stage cryptographic p
 
 ---
 
-## Core Theorem
+## Core Design
 
-The engine is grounded in the boolean double-negation identity:
+The CBE is an **in-line preprocessing microservice** that performs deterministic
+delta detection and gateway-layer redaction.  It sits upstream of any LLM
+inference gateway and applies a **checksum-and-structural-compare** verification
+pass to every inbound data record.
+
+Records that are logically not-different from a registered Static Data Baseline
+(SDB) entry are **redacted at the gateway** — no semantic parsing, no token
+spend, no external API call.  Only verified Anomalous Deltas are forwarded
+downstream.
 
 ```
-¬(¬P) ≡ P
+Inbound record
+  → SHA-256 content-hash lookup against SDB
+    → match: structural-signature comparison
+      → both match: BASELINE → gateway-layer redaction (string discarded)
+      → mismatch:   DELTA    → forward downstream
+    → no match: DELTA → forward downstream
 ```
-
-Where **P = "record is baseline noise"**.
-
-If a data packet is provably *"not-not-baseline"*, it is mathematically equivalent to baseline and is **neutralised at the gateway** — no semantic parsing, no token spend, no external API call.
 
 ---
 
@@ -50,8 +59,8 @@ Inbound Data Stream
                     │  content hash + structural signature
         ┌───────────▼────────────┐
         │   Stage 2: Logic Pass  │  core/logic_pass.py
-        │   ¬(¬P) ≡ P           │
-        │   BASELINE → DROP      │
+        │   Checksum + Structure │
+        │   BASELINE → REDACT    │
         │   DELTA    → FORWARD   │
         └───────────┬────────────┘
                     │  DELTA records only
@@ -83,26 +92,39 @@ Inbound Data Stream
 ### Stage 1 — Static Data Baseline (SDB)
 **File:** `core/baseline.py`
 
-Ingests raw data and constructs a **multi-dimensional cryptographic matrix**:
-- SHA-256 **content hashes** for exact deduplication
-- **Structural signatures** to catch paraphrased or schema-equivalent boilerplate
-- Exportable / importable JSON matrix for persistence and audit
+The SDB is the **in-line preprocessing microservice** that builds and persists the
+cryptographic reference matrix.  On each call to `POST /baseline/ingest`:
+- A SHA-256 **content hash** is computed for each record (exact deduplication).
+- A **structural signature** is derived from the record's schema shape
+  (catches paraphrased or schema-equivalent boilerplate regardless of value changes).
+- Both fingerprints are stored in the exportable/importable SDB JSON matrix.
 
-### Stage 2 — Double-Negative Logic Pass
+Security: the persisted `data/baseline.json` should be encrypted at rest with
+AES-256-GCM at the infrastructure layer.  Transport is protected by TLS 1.2/1.3.
+
+### Stage 2 — Checksum-and-Structural-Compare Verification Pass
 **File:** `core/logic_pass.py`
 
-Applies the **¬(¬P) ≡ P** theorem to each inbound record:
-1. First negation: if content hash is absent from the SDB → DELTA (early exit)
-2. Structural confirmation: verifies schema equivalence
-3. Double-negative identity confirmed → BASELINE → **neutralised and dropped**
+A deterministic two-factor identity check executed for each inbound record:
+1. **Content-hash lookup:** SHA-256 digest computed and compared against the SDB matrix.
+   No match → record is not a registered noise entry → **DELTA** (early exit).
+2. **Structural-signature confirmation:** verifies that the record's schema shape
+   also appears in the SDB structural index.
+3. **Both checks pass → BASELINE** → gateway-layer redaction of the logically
+   not-different string; the record is discarded without semantic parsing.
+
+All comparisons operate on HMAC-verified SHA-256 digests.  RBAC role enforcement
+is applied upstream by `api/middleware.py`.
 
 ### Stage 3 — Anomalous Delta Isolation
 **File:** `core/delta_isolation.py`
 
-Event-driven processing triggered only by verifiable data drift:
-- Deduplicates DELTA records within each event window
-- Assembles a **hyper-compressed gzip transmission payload**
-- Reports `token_savings_estimate` (chars saved ÷ 4)
+Receives only records that survived Stage 2 as DELTA:
+- Deduplicates DELTA records within each event window.
+- Assembles a gzip-compressed JSON transmission payload.
+- Reports `token_savings_estimate` (chars saved ÷ 4).
+- The compiled payload envelope includes an HMAC-SHA-256 integrity digest for
+  verification by the downstream receiver.
 
 ---
 
@@ -121,10 +143,19 @@ All CBE specifications, logic registries, and audit manifests are anchored to th
 
 **File:** `api/middleware.py`
 
-- **Authentication:** `X-API-Key` header required on every request (constant-time comparison)
-- **Payload guard:** requests exceeding `MAX_PAYLOAD_BYTES` are rejected before parsing
-- **No plaintext egress:** only cryptographic hashes are logged or returned; raw semantic content never leaves the process boundary
-- **Least-privilege container:** non-root user, minimal base image, no unnecessary packages
+- **Authentication:** `X-API-Key` header required on every request (HMAC-based
+  constant-time comparison via `hmac.compare_digest`; integrates with RBAC
+  role mapping at the gateway layer).
+- **Payload guard:** requests exceeding `MAX_PAYLOAD_BYTES` are rejected before parsing.
+- **No plaintext egress:** only SHA-256 cryptographic hashes are logged or returned;
+  raw semantic content never leaves the process boundary.
+- **Transport security:** TLS 1.2 minimum / TLS 1.3 recommended; enforce at the
+  reverse-proxy or load-balancer layer.
+- **Encryption at rest:** the persisted SDB matrix (`data/baseline.json`) must be
+  encrypted with AES-256-GCM at the infrastructure level before production
+  deployment.
+- **Least-privilege container:** non-root user, minimal base image, no unnecessary
+  packages.
 
 ---
 
@@ -138,7 +169,7 @@ DNG-SBS-CBE/
 │   └── middleware.py             # Zero-Trust interceptor
 ├── core/
 │   ├── baseline.py               # Stage 1: SDB & cryptographic matrix
-│   ├── logic_pass.py             # Stage 2: ¬(¬P) ≡ P logic pass
+│   ├── logic_pass.py             # Stage 2: checksum-and-structural-compare verification pass
 │   └── delta_isolation.py        # Stage 3: delta isolation & compression
 ├── blockchain/
 │   ├── anchoring.py              # OpenTimestamps Bitcoin anchoring

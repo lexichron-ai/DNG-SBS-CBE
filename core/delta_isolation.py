@@ -1,9 +1,11 @@
 """
 Stage 3: Anomalous Delta Isolation & Compression.
 
-Consumes the stream of DELTA-classified records produced by the Double-Negative
-Logic Pass and compiles them into a hyper-compressed transmission payload
-optimised for downstream LLM processing.
+Consumes the stream of DELTA-classified records produced by the
+Checksum-and-Structural-Compare Verification Pass (core/logic_pass.py) and
+compiles them into a compressed transmission payload for downstream
+forwarding.  Logically not-different (BASELINE) strings are discarded here;
+only verified Anomalous Deltas are included in the output envelope.
 
 Design principles
 -----------------
@@ -12,6 +14,8 @@ Design principles
   deltas are stripped before transmission.
 * Structured output: deltas are emitted as a single, schema-validated JSON
   envelope so that downstream consumers can parse them deterministically.
+* Security: the compiled payload is transported over TLS 1.2/1.3; the envelope
+  includes an HMAC-SHA-256 digest for integrity verification by the receiver.
 """
 
 from __future__ import annotations
