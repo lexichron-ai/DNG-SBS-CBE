@@ -1,0 +1,67 @@
+# ============================================================
+# DNG-SBS Cognitive Baseline Engine — Docker Compose
+# ============================================================
+# Requires a .env file at the repo root (see .env.example).
+#
+# Quick start:
+#   cp .env.example .env       # then set API_SECRET_KEY
+#   docker compose up --build
+# ============================================================
+
+services:
+
+  # ----------------------------------------------------------
+  # CBE application service
+  # ----------------------------------------------------------
+  cbe:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: dng-sbs-cbe:local
+    container_name: dng-sbs-cbe
+    restart: unless-stopped
+
+    # Inject all variables from .env; only the values defined in
+    # settings.py are consumed by the application.
+    env_file:
+      - .env
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      SERVICE_PORT: "8080"
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      # Named volume keeps the SDB matrix across container restarts.
+      - cbe-data:/app/data
+      # Named volume keeps OTS manifests across restarts.
+      - cbe-manifests:/app/blockchain/manifests
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  # ----------------------------------------------------------
+  # (Optional) Prometheus sidecar — uncomment to enable metrics
+  # scraping.  The CBE exposes a /metrics endpoint in the
+  # Prometheus exposition format.
+  # ----------------------------------------------------------
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: cbe-prometheus
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  #   ports:
+  #     - "9090:9090"
+  #   depends_on:
+  #     cbe:
+  #       condition: service_healthy
+
+volumes:
+  cbe-data:
+  cbe-manifests:

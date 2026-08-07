@@ -132,7 +132,7 @@ All CBE specifications, logic registries, and audit manifests are anchored to th
 
 ```
 DNG-SBS-CBE/
-├── .github/workflows/ci.yml      # CI/CD: test → build → security scan
+├── .github/workflows/ci.yml      # CI/CD: test → build → security scan → deploy
 ├── api/
 │   ├── endpoints.py              # FastAPI routes (ingest · evaluate · compile)
 │   └── middleware.py             # Zero-Trust interceptor
@@ -146,10 +146,15 @@ DNG-SBS-CBE/
 ├── config/
 │   ├── sdb_templates.yaml        # Noise-category templates
 │   └── settings.py               # Zero-Trust settings (env-var driven)
+├── scripts/
+│   ├── setup.sh                  # One-command local setup script
+│   └── verify_manifest.py        # OTS manifest verification CLI
 ├── tests/
 │   ├── test_logic.py             # Boolean identity verification
 │   └── test_deflation.py         # Token-reduction benchmarks (75% target)
 ├── docker/Dockerfile             # Secure multi-stage container
+├── docker-compose.yml            # Compose: CBE service + optional Prometheus
+├── .env.example                  # Environment variable reference (copy to .env)
 └── requirements.txt
 ```
 
@@ -157,7 +162,36 @@ DNG-SBS-CBE/
 
 ## Quick Start
 
-### Local development
+### Automated setup (recommended)
+
+```bash
+# 1. Clone and run the setup script — creates .venv, installs deps,
+#    scaffolds .env, creates data directories, and runs tests.
+bash scripts/setup.sh
+
+# 2. Start with Docker Compose (single command after setup)
+docker compose up --build
+```
+
+`docker compose up --build` will:
+- Build the secure multi-stage container from `docker/Dockerfile`
+- Read credentials from your `.env` file
+- Persist the SDB matrix across restarts via a named Docker volume
+- Expose the service on `http://localhost:8080`
+
+The latest image built from `main` is also published to GHCR and can be
+pulled directly:
+
+```bash
+docker pull ghcr.io/lexichron-ai/dng-sbs-cbe:latest
+docker run -p 8080:8080 --env-file .env ghcr.io/lexichron-ai/dng-sbs-cbe:latest
+```
+
+---
+
+### Manual setup
+
+#### Local development
 
 ```bash
 # 1. Install dependencies
@@ -173,7 +207,7 @@ uvicorn api.endpoints:app --host 0.0.0.0 --port 8080 --reload
 pytest tests/ -v
 ```
 
-### Docker
+#### Docker (manual build)
 
 ```bash
 # Build
