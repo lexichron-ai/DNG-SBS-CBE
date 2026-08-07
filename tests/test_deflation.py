@@ -117,7 +117,7 @@ class TestDeflationBenchmarks:
         75% of a mixed workload (75 noise + 25 anomalies) must be suppressed.
         Uses the exact seeded noise records so content hashes match the SDB.
         """
-        sdb, lp, isolator, noise_seeds = populated_pipeline
+        _sdb, lp, isolator, noise_seeds = populated_pipeline
 
         # Pick 75 noise records from the seeded pool (with repetition if needed)
         noise = (noise_seeds * 3)[:75]
@@ -135,7 +135,7 @@ class TestDeflationBenchmarks:
 
     def test_delta_count_matches_anomaly_count(self, populated_pipeline) -> None:
         """The number of isolated deltas must equal the number of injected anomalies."""
-        sdb, lp, isolator, noise_seeds = populated_pipeline
+        _sdb, lp, isolator, noise_seeds = populated_pipeline
 
         # Replay the exact seeded noise (all 50 records match SDB)
         noise = noise_seeds
@@ -150,7 +150,7 @@ class TestDeflationBenchmarks:
 
     def test_payload_compression_reduces_size(self, populated_pipeline) -> None:
         """Compressed payload bytes must be smaller than raw JSON."""
-        sdb, lp, isolator, noise_seeds = populated_pipeline
+        _sdb, lp, isolator, _noise_seeds = populated_pipeline
 
         anomalies = _make_anomalies(50)
         results = lp.evaluate_batch(anomalies)
@@ -164,7 +164,7 @@ class TestDeflationBenchmarks:
 
     def test_token_savings_scale_with_suppression(self, populated_pipeline) -> None:
         """Estimated token savings must be positive when noise is suppressed."""
-        sdb, lp, isolator, noise_seeds = populated_pipeline
+        _sdb, lp, isolator, noise_seeds = populated_pipeline
 
         noise = noise_seeds * 2  # 100 noise records
         anomalies = _make_anomalies(10)
@@ -178,7 +178,7 @@ class TestDeflationBenchmarks:
 
     def test_pure_noise_batch_zero_deltas(self, populated_pipeline) -> None:
         """A batch of 100% noise must produce zero deltas."""
-        sdb, lp, isolator, noise_seeds = populated_pipeline
+        _sdb, lp, isolator, noise_seeds = populated_pipeline
 
         # Replay the exact seeded records — every one is in the SDB
         results = lp.evaluate_batch(noise_seeds)
@@ -190,7 +190,7 @@ class TestDeflationBenchmarks:
 
     def test_decompression_roundtrip(self, populated_pipeline) -> None:
         """Compressing then decompressing must yield the original payload dict."""
-        sdb, lp, isolator, noise_seeds = populated_pipeline
+        _sdb, lp, isolator, _noise_seeds = populated_pipeline
 
         anomalies = _make_anomalies(5)
         results = lp.evaluate_batch(anomalies)
