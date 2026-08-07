@@ -35,9 +35,10 @@ if [[ -z "$PYTHON" ]]; then
     exit 1
 fi
 
-PY_VERSION=$("$PYTHON" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
-PY_MAJOR=$("$PYTHON" -c "import sys; print(sys.version_info.major)")
-PY_MINOR=$("$PYTHON" -c "import sys; print(sys.version_info.minor)")
+PY_VERSION_INFO=$("$PYTHON" -c "import sys; v=sys.version_info; print(f'{v.major}.{v.minor} {v.major} {v.minor}')")
+PY_VERSION=$(echo "$PY_VERSION_INFO" | cut -d' ' -f1)
+PY_MAJOR=$(echo "$PY_VERSION_INFO" | cut -d' ' -f2)
+PY_MINOR=$(echo "$PY_VERSION_INFO" | cut -d' ' -f3)
 
 if [[ "$PY_MAJOR" -lt 3 ]] || [[ "$PY_MAJOR" -eq 3 && "$PY_MINOR" -lt 11 ]]; then
     error "Python 3.11+ is required; found $PY_VERSION."
@@ -84,8 +85,15 @@ else
         if [[ "${#USER_KEY}" -lt 32 ]]; then
             warn "Key is shorter than 32 characters — service will refuse to start until you set a valid key in .env."
         fi
-        # Replace the placeholder in the copied .env
-        sed -i "s|API_SECRET_KEY=CHANGE_ME_USE_A_32_CHAR_MIN_SECRET_HERE|API_SECRET_KEY=${USER_KEY}|" "$ENV_FILE"
+        # Replace the placeholder in the copied .env safely using Python
+        # to avoid sed metacharacter issues with arbitrary key values.
+        "$PYTHON" - "$ENV_FILE" "$USER_KEY" <<'PYEOF'
+import sys, pathlib
+env_file, new_key = pathlib.Path(sys.argv[1]), sys.argv[2]
+placeholder = "API_SECRET_KEY=CHANGE_ME_USE_A_32_CHAR_MIN_SECRET_HERE"
+replacement = f"API_SECRET_KEY={new_key}"
+env_file.write_text(env_file.read_text().replace(placeholder, replacement, 1))
+PYEOF
         info "API_SECRET_KEY written to .env."
     else
         warn "Placeholder value retained.  Edit .env before starting the service."
