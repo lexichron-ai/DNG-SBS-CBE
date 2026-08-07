@@ -13,7 +13,6 @@ import pytest
 from core.baseline import StaticDataBaseline
 from core.logic_pass import Classification, DoubleNegativeLogicPass
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------

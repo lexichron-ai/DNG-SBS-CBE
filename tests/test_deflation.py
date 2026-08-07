@@ -34,16 +34,16 @@ def _make_legal_boilerplate(n: int) -> list[str]:
         "The information herein is provided 'as is' without warranty of any kind, express or implied.",
         "By accessing this document you agree to the non-disclosure terms outlined in NDA-2024-001.",
     ]
-    return [random.choice(templates) for _ in range(n)]  # noqa: S311
+    return [random.choice(templates) for _ in range(n)]
 
 
 def _make_sensor_logs(n: int) -> list[dict]:
     return [
         {
-            "device_id": f"sensor-{random.randint(1, 50)}",  # noqa: S311
+            "device_id": f"sensor-{random.randint(1, 50)}",
             "timestamp": 1700000000 + i,
             "status": "ok",
-            "uptime_seconds": random.randint(0, 86400),  # noqa: S311
+            "uptime_seconds": random.randint(0, 86400),
         }
         for i in range(n)
     ]
@@ -54,9 +54,9 @@ def _make_http_access_logs(n: int) -> list[dict]:
     return [
         {
             "method": "GET",
-            "path": random.choice(paths),  # noqa: S311
+            "path": random.choice(paths),
             "status_code": 200,
-            "response_time_ms": random.randint(5, 50),  # noqa: S311
+            "response_time_ms": random.randint(5, 50),
             "timestamp": 1700000000 + i,
         }
         for i in range(n)
@@ -69,7 +69,7 @@ def _make_anomalies(n: int) -> list[dict]:
         {
             "alert": f"anomaly_{i}",
             "severity": "critical",
-            "detail": "".join(random.choices(string.ascii_lowercase, k=20)),  # noqa: S311
+            "detail": "".join(random.choices(string.ascii_lowercase, k=20)),
         }
         for i in range(n)
     ]
