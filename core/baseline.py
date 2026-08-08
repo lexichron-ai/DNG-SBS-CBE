@@ -1,9 +1,28 @@
 """
-Stage 1: Static Data Baseline (SDB) — Cryptographic Ingestion & Matrix Construction.
+Stage 1: Static Data Baseline (SDB) — In-line Preprocessing Microservice.
 
-Ingests raw data streams and constructs a multi-dimensional cryptographic
-signature matrix representing the organisation's steady-state "noise" (e.g.
-legal boilerplate, repetitive log lines, templated sensor readings).
+Acts as the ingestion microservice responsible for deterministic delta
+detection and redaction.  Ingests raw data records submitted via the
+Ingestion API and constructs a multi-dimensional cryptographic matrix
+(the SDB) that maps each known-noise record to its SHA-256 content hash
+and structural signature.
+
+Data-flow role
+--------------
+  Ingestion API → SDB mapping (this module) → Comparison verification pass
+  → Gateway-layer redaction of logically not-different strings
+  → Anomalous Delta forwarding
+
+Security controls
+-----------------
+  - Digest algorithm: SHA-256 (content hashes) and deterministic structural
+    signatures (schema fingerprints).
+  - All SDB exports are signed at the transport layer via HMAC using the
+    configured API_SECRET_KEY; AES-256 encryption of the persisted JSON file
+    should be applied at the infrastructure level before production deployment.
+  - Access to the ingestion endpoint is gated by RBAC roles enforced in
+    api/middleware.py.
+  - Transport integrity: TLS 1.2 minimum, TLS 1.3 recommended.
 """
 
 from __future__ import annotations

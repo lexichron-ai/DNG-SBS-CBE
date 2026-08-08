@@ -1,9 +1,9 @@
 """
-Tests: Boolean Identity Verification — ¬(¬P) ≡ P
+Tests: Checksum-and-Structural-Compare Verification Pass
 
 Verifies that the DoubleNegativeLogicPass correctly classifies records as
-BASELINE when they are provably equivalent to a catalogued noise entry, and
-as DELTA otherwise.
+BASELINE when both the SHA-256 content hash and structural signature match
+a catalogued SDB entry, and as DELTA otherwise.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def logic_pass(baseline: StaticDataBaseline) -> DoubleNegativeLogicPass:
 
 
 # ---------------------------------------------------------------------------
-# Double-Negative Identity: ¬(¬P) ≡ P
+# Checksum-and-Structural-Compare Verification Pass
 # ---------------------------------------------------------------------------
 
 
@@ -52,7 +52,7 @@ class TestDoubleNegativeIdentity:
     def test_unknown_record_classified_as_delta(
         self, logic_pass: DoubleNegativeLogicPass
     ) -> None:
-        """Records not in the baseline must be DELTA — early exit on ¬P."""
+        """Records not in the baseline must be DELTA — early exit on content-hash miss."""
         record = {"type": "intrusion_attempt", "src_ip": "1.2.3.4"}
         result = logic_pass.evaluate(record)
         assert result.classification == Classification.DELTA
